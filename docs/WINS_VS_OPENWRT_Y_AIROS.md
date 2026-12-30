@@ -1,65 +1,74 @@
-<!-- doc-head: Public sanitized summary of verified 2026-12-27 lab bench wins, refutations, and open limits vs stock OpenWrt 25.12 and airOS 8. -->
-Public sanitized lab-bench summary (2026-12-27): behind-CPE UL `104.07 Mb/s` (`106.95 Mb/s` peak soak, `33.33–35.14% sirq`), 3-STA PtMP + DSCP EF `+43.96%` mean (`51.52/48.67 Mb/s`), `numgen mod >= 4` refuted on legacy TCP Reno, and honest open limits.
+<!-- doc-head: Public sanitized summary of verified 2026-12-30 lab bench wins (1,107 experiments, Soft-TDMA K=16 v9 + H1 996 beating airOS 8 flex on 3-STA UL), refutations, and open limits. -->
+Public sanitized lab-bench summary (2026-12-30): pure `mac80211` `Soft-TDMA K=16 v9` + `H1 996` hits `75.22 Mb/s` mean (`76.65 Mb/s` peak, `+89.7%`, `+4.7 Mb/s` above `airOS 8 flex`), `101.6–102.5 Mb/s` 2-STA UL (`paced=0`, `-93.6%` IRQs), VoIP EF intact + 10-cycle flat `SUnreclaim` (`-0.29 KiB/cycle`), zero `nftables`.
 <!-- /doc-head -->
 
-# Verified Lab Bench Wins vs Stock OpenWrt & airOS 8 (2026-12-27)
+# Verified Lab Bench Wins vs Stock OpenWrt & airOS 8 (2026-12-30)
 
 All figures below come from counterbalanced, RAM-only lab bench experiments with verified rollback on Ubiquiti airMAX AC hardware (`Rocket Prism 5AC Gen2` AP, `PowerBeam 5AC Gen2` routed CPE, `LiteBeam 5AC Gen2` `airOS 8.7.25` client, and `NanoStation 5AC loco`). No customer data, site identifiers, addresses, credentials, or proprietary artifacts are included.
 
-## 1. Key Confirmed Wins (`CONFIRMED · HARDWARE`)
+## 1. Pure `mac80211` `Soft-TDMA K=16 v9` + `H1 996` (ZERO `nftables`/`ebtables`)
 
-### Behind-CPE Stacked Datapath (no single-port bridges + pending-table opt-in + per-flow ACK pacing)
+`Soft-TDMA K=16 v9` scales to 16 active STAs, measures per-STA RX airtime via an integer EWMA + 2-sample hysteresis (eliminating false pacing on fast STAs), and paces only slow clients' TCP ACKs directly inside `mac80211`. Paired with `H1 996` (`ath10k-ct` NAPI defer `1/1000 us`), `ack_coalesce=0`:
 
-Stacking bridge removal (`no_both`), the `ath10k` pending-table opt-in (`fmx_tx_pending_table=Y`), and zero-`numgen` per-flow `nftables` bridge ACK pacing (`update @fmx_ack_flows ... limit rate over 400/second burst 8 packets`, matching strictly unfragmented pure TCP ACKs of `40 B` or `52 B` with `NOP+NOP+TS` `@th,160,32 == 0x0101080a` and `ip dscp != ef`):
+- **3-STA `VHT20` mixed cell UL (2 fast + 1 slow, `#118`, `20/20` exact conservation):**
+  - Stock: `39.64 Mb/s` (`AA=2.23`, `IRQ=4790`)
+  - `20d0` (lossless, `pu=0`): **`58.18 Mb/s`** (`+46.8%`, `IRQ -79.1%`, `p99 36.9/50.9/16.0 ms`)
+  - `15d1`: **`69.52 Mb/s`** (`+75.4%`, `B2=71.02`, `IRQ -84.7%`)
+  - **`12d1` (all-time `VHT20` record, `+4.7 Mb/s` above `airOS 8 flex` `70.5 Mb/s`):** **`75.22 Mb/s` mean** (`B1=73.78 / B2=76.65`, **`+89.7%`**), `IRQ=590` (**`-87.7%`**), `pu=3/1`, `p99 33–37 / 35–38 / 19–21 ms` (vs stock `56–96 / 149–287 / 39–48 ms`), `0%` ping loss.
+- **3-STA `VHT20` BIDIR (`#116–#118`):** `51–56 -> 73.5–79.5 Mb/s` (**`80.42 Mb/s` peak**), `IRQ -65%`, `p99 90–128 ms`.
+- **2-STA fast cell (`#118`, `fb=1, nslow=0, paced=0, pu=0` on `3/3`):**
+  - UL: `94.62 -> 101.56 Mb/s` (`+7.3%`; `#117` `102.47 Mb/s`), `IRQ 5511->354` (**`-93.6%`**), `busy 85.78->60.71%`
+  - BIDIR: `114.63 -> 115.73 Mb/s` (`+1.0%`, `IRQ -77.4%`)
+  - DL: `102.52 -> 103.45 Mb/s` (`+0.9%`, `IRQ -76.1%`)
+- **VoIP DSCP EF + 10-cycle memory soak (`#119`, `15d1`, `cons=18/18`, `0` Oops/collisions, `max_pending=0`, recovery `89.1 s`):**
+  - Phase A (`nft` DSCP EF verified `21/21` pkts in all 8 windows): UL `39.21 -> 69.83 Mb/s` (**`+78.1%`**, `IRQ -85.1%`, `BE p99 278–287 -> 115–139 ms`, `EF p99 7.7–30.5 ms`); BIDIR `53.47 -> 68.20 Mb/s` (`+27.5%`, `IRQ -61.9%`, `EF p99 18.7–46.5 ms`).
+  - Phase B (`10` alternating UL/BIDIR cycles): `SUnreclaim` flat `6460..6496 KiB` (`first=6468`, `last=6476`, `slope=-0.2909 KiB/cycle`), `MemAvailable min=56,564 KiB`, `C10 BIDIR=73.59 Mb/s`.
 
-| Run | Mode | Dir | Throughput (`Mb/s`) | Retrans | CPE `sirq / idle` | Notes |
-| --- | --- | :---: | :---: | :---: | :---: | --- |
-| Baseline A1 | Stock bridges, raw | UL | `80.158` | `12` | `52.81% / 44.08%` | Reference baseline |
-| Baseline A2 | Stock bridges, rollback | UL | `84.734` | `12` | `53.31% / 43.24%` | Post-rollback check |
-| Baseline DL | Stock bridges, raw | DL | `118.626` | `5` | `82.93% / 14.52%` | Reference DL |
-| Stacked B1 | `no_both` + pending table + `pace400` | UL | **`104.069`** | **`2`** | **`35.14% / 63.11%`** | `+29.83%` vs A1, `+22.82%` vs A2 |
-| Stacked rep | `no_both` + pending table + `pace400` | UL | **`103.174`** | **`2`** | **`33.33% / 64.77%`** | `-8.86..-10.67 pp` below `airOS 8` `44%` |
-| Stacked DL | `no_both` + pending table + `pace400` | DL | **`120.061`** | `4` | **`65.95% / 32.03%`** | `-16.98 pp` `sirq`, `2.21x` idle |
-| 10-burst soak | `10 x 14 s` UL (`1,271,587` ops `1:1`) | UL | **`104.725`** avg (**`106.945`** peak) | `2` (7/10) | — | `SUnreclaim` flat `7684..7704 KiB` (`+12 KiB` burst 1→10) |
+## 2. Head-to-Head vs Stock `airOS 8` (Same `Rocket Prism 5AC Gen2`, `VHT20`, 3 STAs)
 
-- Every active drop rule hit exact `52.00 B/pkt` (`40 B` rule = `0` drops, `479,471` cumulative drops across the 10-burst soak).
-- Residual UL gap vs `airOS 8` behind the same `LiteBeam 5AC Gen2` client (`114–115 Mb/s`) shrank from `29.3–34.8 Mb/s` to **`7.055–8.055 Mb/s` peak** (`9.275–10.275 Mb/s` mean).
-- Zero `dmesg` errors/Oops/OOM; full reboot rollback restored stock bridges and verified unchanged flash partitions.
+| Metric | Stock `airOS 8` | OpenWrt `25.12.7+993` (`26/12`, TCP Reno) | `openMAX v9 + H1` (`30/12`, `iperf3`) | Winner |
+| --- | :---: | :---: | :---: | --- |
+| Idle ping p95 | `6.4 ms` | **`2.14 ms`** | *not re-run* | OpenWrt (`3x` lower) |
+| 3-STA DL total | **`105.2 Mb/s`** | `96.2 Mb/s` | *2-STA `103.5` / 1-STA `127–131`* | `airOS` (`+9%` 3-STA) |
+| DL loaded small-flow wait | `205 ms` | **`40 ms`** | *not re-run* | OpenWrt (`5x` lower) |
+| **3-STA UL total (2 fast + 1 slow)** | `70.5 Mb/s` | `38.8 Mb/s` | **`75.2` mean / `76.7` peak** | **`openMAX v9` (`+4.7 Mb/s`)** |
+| UL loaded small-flow / p99 | `425 ms` | `150 ms` | **`33–38 / 19–21 ms`** | **`openMAX` / OpenWrt** |
+| 3-STA BIDIR total | **`95.2 Mb/s`** | `61.3 Mb/s` | `73.5–79.5` (`80.4` peak) | `airOS` (`+15..22 Mb/s`) |
+| BIDIR loaded wait / p99 | `885 ms` | `200 ms` | `90–128 ms` | **`openMAX` / OpenWrt** |
+| Triple-play VoIP EF p95 | `960 ms` | **`42.8 ms`** | *pending re-run on `v9`* | OpenWrt (`>22x` lower) |
+| Triple-play voice TCP | `870 ms` | **`20 ms`** | *pending re-run on `v9`* | OpenWrt (`>43x` lower) |
+| Triple-play data / TV loss | **`78.7 Mb/s` / `0.1%`** | `27.3 Mb/s` / `2.0%` | *pending re-run on `v9`* | `airOS` |
+| Routed CPE UL / `sirq` | `114–115` / `44%` | `95–96` / `50%` | `104–107` / **`33–35%`** | `airOS` `+8 Mb/s` · `openMAX` lower CPU |
+| Routed CPE DL `sirq` | **`33–36%`** | `72.9%` | unchanged | `airOS` |
 
-### 3-STA PtMP + Real VoIP DSCP EF (`preair-v5.1` Exact Table)
+*(Methodology note: `26/12` runs used the exact same TCP Reno multi-flow harness as `airOS 8`; `30/12` `v9` runs used `iperf3 -P 4 / --bidir -P 2` on the same 3-STA `VHT20` cell. Re-running Triple-Play voice+TV+data on `v9 + H1` is queued next.)*
 
-Using the exact emitted `preair-v5.1` `balanced` table (zero `numgen`, shared named `limit` on the slow tier, strict dual ACK matcher excluding `DSCP EF`):
+## 3. Additional Confirmed Hardware Wins (`CONFIRMED · HARDWARE`)
 
-| Arm | Total (`Mb/s`) | Jain | Slow STA (`Mb/s`) | Weak Fast STA EF `p50/p95/p99` (loss) | AP `sirq` (%) |
-| --- | :---: | :---: | :---: | :---: | :---: |
-| `A1_raw` | `34.729` | `0.6351` | `23.788` | `6.76 / 15.61 / 20.31 ms` (`1.11%`) | `24.76` |
-| `B1_balanced` | **`51.524`** (`+48.36%`) | **`0.8568`** | `9.504` | **`6.06 / 13.98 / 18.01 ms` (`0.67%`)** | `28.31` |
-| `A2_raw` | `34.865` | `0.6725` | `23.018` | `6.84 / 15.36 / 21.49 ms` (`2.22%`) | `24.86` |
-| `B2_balanced` | **`48.667`** (`+39.59%`) | **`0.8984`** | `10.598` | **`5.98 / 14.48 / 19.67 ms` (`1.33%`)** | `26.45` |
-| `A3_rollback` | `34.087` | `0.5876` | `24.720` | `6.89 / 15.87 / 21.11 ms` (`1.56%`) | `21.54` |
+- **Behind-CPE stacked datapath (`no_both` + pending-table + zero-`numgen` per-flow pacing):** **`104.069 Mb/s` UL** (`34-min / 6.07M-op` soak: flat `SUnreclaim` `7632..7640 KiB`, slope `-0.093 KiB/cycle`, peak **`106.945 Mb/s`**), `sirq` **`33.33–35.14%`** (below `airOS 8` `44%`), DL **`120.061 Mb/s`**.
+- **OpenWrt `25.12.7` + patch `993`:** eliminates `TID 00 RX=0` cold-boot/reload CCMP replay drop bug (**`32/32` clean transitions**, `87 -> 120 Mb/s`).
+- **Stock `airOS 8` CPE admission:** hybrid vendor-IE admitter achieved **`10/10` admissions** (`5.58 s` median, `50/50` pings `0%` loss, zero drops to existing clients).
+- **AirPrism filter fix (`5825 MHz`):** live GPIO bypass (`0110 -> 1101`) gained **`+34 dB` RX** (`26 -> 52 Mb/s`), zero disconnects.
+- **Dynamic per-STA channel width (`R111`, `40 -> 20 MHz`, zero disconnect):** peer DL jumped **`+52.2%` (`89.4 -> 136.1 Mb/s`)**, `ath10k` IRQs **`-31.8%`**.
+- **Auto-Channel CSA + manual `100 ms` Spectral TLV (`93 B`):** `30/30` pings `0%` loss across live channel change.
 
-- Mean gain `B1/B2` vs `A1/A2`: **`+43.96%`** aggregate throughput (`34.797 -> 50.096 Mb/s`), `6/6` drop counters exact `52.0 B/pkt`.
-- Honest trade-offs: AP `sirq` increased `+3.55 / +1.59 pp` (`idle` remained `68.4–68.6%`), and the slow-tier station was capped from `~23–24` to `~9.5–10.6 Mb/s` by design.
+## 4. Refuted Approaches (`REFUTED`)
 
-### Earlier 3-STA OpenWrt vs `airOS 8` & Radio Fixes (`CONFIRMED`)
-
-- **3-STA latency (3 counterbalanced blocks, `18/18` valid):** idle ping p95 **`2.14` vs `6.4 ms`**, DL small-packet wait **`40` vs `205 ms`**, UL small-packet wait **`150` vs `425 ms`**, cross-traffic wait **`200` vs `885 ms`**, triple-play VoIP EF p95 **`42.8` vs `960 ms`** (`>22x`), voice TCP **`20` vs `870 ms`** (`>43x`).
-- **Routed CPE baseline gains:** `flow_offloading=1` `+85.9%` UL / `+68.9%` DL; removing single-port bridges `-13.2 / -15.2 pp` `sirq` and `>3x` idle DL CPU.
-- **AP driver interrupt coalescing (`H1`, `1/1000 us` opt-in):** `udp_4p5k_dl` `busy -10.42 pp`, `athIRQ -94.0%`, `CPU/pkt -27.7%` (`1/500 us` `REFUTED`).
-- **AirPrism bypass fix (`5825 MHz`):** `+34 dB` instantaneous RX jump (`26 -> 52 Mb/s`), zero drops.
-
-## 2. Refuted Approaches (`REFUTED`)
-
-- **`numgen inc mod >= 4` ACK thinning with legacy `airOS 8` (`Linux 2.6.32.68` TCP Reno):** collapses throughput to `1.32–5.53 Mb/s` (`retrans 34–96`). Replaced permanently by zero-`numgen` per-flow dynamic-set pacing.
-- **Loose timestamp ACK matching (`safe_ts <= 52 B` without `@th,160,32` option check):** risks matching non-timestamp options or payloads. Replaced by exact `NOP+NOP+TS` matching + fragment exclusion.
-- **`eth0` `pfifo_fast` replacing `fq_codel`:** worsens gateway p95 `2.20 -> 18.70 ms` and endpoint p99 `+43.87 ms` with negligible CPU gain.
-- **`ag71xx` GRO / NAPI weight 64:** increases CPE `sirq` despite fewer softnet polls.
-- **Live `CSA` `20 -> 40 MHz` width change on `ath10k-ct`:** stalls TX datapath; use configuration reload instead.
+- **TCP ACK coalescing inside `mac80211`:** `-12%` on 3-STA BIDIR (`ack_coalesce=0` stays off).
+- **Patched Xtensa radio firmware (`PB-040/050/060`):** booted cleanly on real silicon, no steady-state win over stock.
+- **WMM/EDCA tuning via WMI `0x9009`:** skewed BIDIR DL/UL and raised BE p50 by `+18 ms`.
+- **`WMI_PEER_PARAM_FIXED_RATE` (param 9) & RX-full TX credit:** accepted/compiled cleanly, zero effect in fw `10.1`.
+- **`numgen inc mod >= 4` ACK thinning:** collapses legacy `Linux 2.6.32.68` TCP Reno CPEs to `1.32–5.53 Mb/s`.
+- **`ag71xx` GRO / NAPI weight 64:** increases CPE `sirq` (`+11..+13 pp`).
+- **`eth0` `pfifo_fast` replacing `fq_codel`:** worsens gateway p95 `2.20 -> 18.70 ms` and endpoint p99 `+43.87 ms`.
+- **Blind `PDEV 500` in PtMP:** hurts Jain fairness (`0.99 -> 0.79`).
+- **IPTV `CS4`/`AC_VI` marking:** increases saturated TV loss.
+- **Live `CSA` `20 -> 40 MHz` width change on `ath10k-ct`:** stalls TX datapath; use configuration reload.
 - **`frame_mode=2` / `RX_FLAG_8023`:** unsupported on QCA988x WMI `10.1` with WDS 4-addr.
+- **`tcp_timestamps=0`:** neutral; keep default `1`.
 
-## 3. Open Honest Limits (`UNKNOWN` / Open)
+## 5. Open Honest Limits (`UNKNOWN` / Open)
 
-- **`airOS 8` still leads** in routed CPE downlink `sirq` (`33–36%` vs `65.95%` stacked) and saturated IPTV loss (`0.1%` vs `2.0%`).
-- **Long-duration pending-table memory behavior:** flat `SUnreclaim` (`7684..7704 KiB`) is proven over `10 x 14 s` bursts (`1.27M` ops), but multi-hour/multi-day mixed-traffic slab aging remains `UNKNOWN` because stock OpenWrt hides `/proc/slabinfo`.
-- **Provenance note:** an earlier `49.6% sirq` figure belonged to an OpenWrt bridge-less CPE run, not stock `PowerBeam` `airOS 8` (which remains `UNKNOWN`); comparisons cite measured `LiteBeam 5AC Gen2` `airOS 8` (`44%`).
-- **Real-world multi-sector deployment gains:** remain `UNKNOWN`; all numbers above are controlled lab bench measurements.
+- **`airOS 8` still leads** 3-STA BIDIR (`95.2` vs `73.5–80.4 Mb/s`), routed CPE DL `sirq` (`33–36%` vs `65.95%`), and Triple-Play saturated TV loss (`0.1%` vs `2.0%`, pending fresh re-run on `v9 + H1`).
+- **Multi-day slab aging:** flat `SUnreclaim` is verified across `10` cycles (`#119`) and `34 min / 6.07M` ops (`#293`), but multi-day mixed-traffic aging remains `UNKNOWN` without readable `/proc/slabinfo`.
+- **Real-world multi-sector canary:** `v9` numbers above are controlled RAM-only lab bench runs; staged canary validation on live production hardware is next (RAM + autonomous watchdog first, one node at a time).
