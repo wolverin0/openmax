@@ -5,7 +5,7 @@
 
 [Public engineering index](docs/PUBLIC_OVERVIEW.md) · [Verified 2026-12-30 Wins vs OpenWrt & airOS](docs/WINS_VS_OPENWRT_Y_AIROS.md) · [Reddit Update Draft (2026-12-30)](docs/REDDIT_POST_UPDATE_20261230.md) · [3-Way Benchmark (Stock vs Tuned airOS 8 vs OpenWrt)](docs/BENCHMARK_3WAY_AIROS_STOCK_VS_TUNED_VS_OPENWRT_CHAMPION.md) · [Public PtP/PtMP Scripts](firmware/public_field_kits/README.md) · [Remediation handoff](docs/AUDIT_1AFAEB7_REMEDIATION.md)
 
-## Verified 2026-12-30 Bench Wins (Public Summary — 1,107 Registered Experiments)
+## Verified 2026-12-30 Bench Wins (Public Summary — 1,108 Registered Experiments)
 
 All results below are counterbalanced RAM-only lab bench measurements with verified rollback on `Rocket Prism 5AC Gen2` (AP) and `PowerBeam 5AC Gen2` / `LiteBeam 5AC Gen2` / `NanoStation 5AC loco` (CPE/STA). No internal site data, addresses, credentials, or proprietary firmware artifacts are included.
 
@@ -15,6 +15,7 @@ All results below are counterbalanced RAM-only lab bench measurements with verif
 | 3-STA VHT20 BIDIR (`Soft-TDMA v8c/v9` + `H1 996`) | `51.5–56.0 Mb/s` (`airOS 8 flex`: `95.2 Mb/s`) | **`73.5–79.5 Mb/s` (`80.42 Mb/s` peak)**, `IRQ -65%` | `CONFIRMED` |
 | 2-STA fast UL (`Soft-TDMA K=16 v9` + `H1 996`) | `93.4–94.6 Mb/s` | **`101.56–102.47 Mb/s` (`+7–10%`)**, **`paced=0` (3/3)**, `IRQ -93.6%`, `busy -25..34 pp` | `CONFIRMED` |
 | VoIP DSCP EF + 10-cycle soak (`Soft-TDMA v9`, `18/18` exact) | `39.21 Mb/s` (`BE p99 278–287 ms`) | **`69.83 Mb/s` (`+78.1%`)**, `BE p99 115–139 ms`, `EF p99 7.7–30.5 ms`, `SUnreclaim` flat (`-0.29 KiB/cycle`) | `CONFIRMED` |
+| Triple-Play live bench (`#120`: VoIP EF + 3×6 Mb/s UDP TV + TCP DL/UL, `6/6` exact) | `26.60 Mb/s` TCP (`TV loss 0.00%`, `airOS 8`: `0.1%` / `960 ms` EF p95) | **`32.63 Mb/s` TCP (`+22.7%`; `~50.6 Mb/s` w/ `18 Mb/s` TV)**, **`TV loss 0.00–0.29%`**, **`EF p50 5.0–10.8 / p99 12.2–64.9 ms`**, `IRQ -72.0%`, `pu=0` | `CONFIRMED` |
 | Behind-CPE UL (`no_both` + pending-table + per-flow ACK pacing, zero `numgen`) | `80.16–84.73 Mb/s` (`airOS 8`: `114–115 Mb/s`) | **`104.07 Mb/s`** (`34-min / 6.07M-op` soak: flat `SUnreclaim -0.09 KiB/cycle`, peak **`106.95 Mb/s`**) | `CONFIRMED` |
 | Behind-CPE `sirq` UL vs legacy `airOS 8` client | `44%` (`airOS 8`) | **`33.33–35.14%`** (`-8.86..-10.67 pp`) | `CONFIRMED` |
 | Behind-CPE DL throughput / `sirq` | `118.63 Mb/s` / `82.93%` | **`120.06 Mb/s` / `65.95%`** (`airOS 8`: `33–36%`) | `CONFIRMED` |
@@ -22,7 +23,7 @@ All results below are counterbalanced RAM-only lab bench measurements with verif
 | Dynamic per-STA width (`R111`, `40 -> 20 MHz`, zero disconnect) | `89.4 Mb/s` peer DL | **`136.1 Mb/s` (`+52.2%`)**, `IRQ -31.8%` | `CONFIRMED` |
 | Legacy `Linux 2.6.32` TCP Reno + `numgen mod >= 4` / `mac80211` ACK coalescing | — | `1.32–5.53 Mb/s` collapse / `-12%` BIDIR (both disabled/replaced) | `REFUTED` |
 
-Honest limits: `airOS 8` still leads 3-STA BIDIR (`95.2` vs `73.5–80.4 Mb/s`), routed CPE DL `sirq` (`33–36%` vs `65.95%`), and saturated TV loss (pending fresh Triple-Play re-run on `v9 + H1`); multi-day slab leak verification remains `UNKNOWN` without readable `/proc/slabinfo`. Full details: [docs/WINS_VS_OPENWRT_Y_AIROS.md](docs/WINS_VS_OPENWRT_Y_AIROS.md) · [Reddit update (2026-12-30)](docs/REDDIT_POST_UPDATE_20261230.md).
+Honest limits: `airOS 8` still leads 3-STA BIDIR (`95.2` vs `73.5–80.4 Mb/s`), routed CPE DL `sirq` (`33–36%` vs `65.95%`), and raw Triple-Play TCP data (`78.7 Mb/s` in `26/12` harness vs `32.6 Mb/s TCP + 18 Mb/s TV` in `#120`, while `#120` matched `0.1%` TV loss at `0.00–0.29%` and kept `EF p99 12.2–64.9 ms`); multi-day slab leak verification remains `UNKNOWN` without readable `/proc/slabinfo`. Full details: [docs/WINS_VS_OPENWRT_Y_AIROS.md](docs/WINS_VS_OPENWRT_Y_AIROS.md) · [Reddit update (2026-12-30)](docs/REDDIT_POST_UPDATE_20261230.md).
 
 Offline software validation: `python tools/verify/verify_chatgpt_audit_1afaeb7.py`
 Requires Python3.12, requirements-audit.txt and POSIX bash/coreutils. Synthetic tests do not accept radio performance.

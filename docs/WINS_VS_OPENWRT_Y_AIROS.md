@@ -1,4 +1,4 @@
-<!-- doc-head: Public sanitized summary of verified 2026-12-30 lab bench wins (1,107 experiments, Soft-TDMA K=16 v9 + H1 996 beating airOS 8 flex on 3-STA UL), refutations, and open limits. -->
+<!-- doc-head: Public sanitized summary of verified 2026-12-30 lab bench wins (1,108 experiments, Soft-TDMA K=16 v9 + H1 996 beating airOS 8 flex on 3-STA UL + Triple-Play Test #120), refutations, and open limits. -->
 Public sanitized lab-bench summary (2026-12-30): pure `mac80211` `Soft-TDMA K=16 v9` + `H1 996` hits `75.22 Mb/s` mean (`76.65 Mb/s` peak, `+89.7%`, `+4.7 Mb/s` above `airOS 8 flex`), `101.6–102.5 Mb/s` 2-STA UL (`paced=0`, `-93.6%` IRQs), VoIP EF intact + 10-cycle flat `SUnreclaim` (`-0.29 KiB/cycle`), zero `nftables`.
 <!-- /doc-head -->
 
@@ -23,6 +23,10 @@ All figures below come from counterbalanced, RAM-only lab bench experiments with
 - **VoIP DSCP EF + 10-cycle memory soak (`#119`, `15d1`, `cons=18/18`, `0` Oops/collisions, `max_pending=0`, recovery `89.1 s`):**
   - Phase A (`nft` DSCP EF verified `21/21` pkts in all 8 windows): UL `39.21 -> 69.83 Mb/s` (**`+78.1%`**, `IRQ -85.1%`, `BE p99 278–287 -> 115–139 ms`, `EF p99 7.7–30.5 ms`); BIDIR `53.47 -> 68.20 Mb/s` (`+27.5%`, `IRQ -61.9%`, `EF p99 18.7–46.5 ms`).
   - Phase B (`10` alternating UL/BIDIR cycles): `SUnreclaim` flat `6460..6496 KiB` (`first=6468`, `last=6476`, `slope=-0.2909 KiB/cycle`), `MemAvailable min=56,564 KiB`, `C10 BIDIR=73.59 Mb/s`.
+- **Triple-Play live bench (`#120`: VoIP EF + 3×6 Mb/s UDP TV + TCP DL/UL, `6/6` exact conservation, `0` dmesg warnings, recovery `90.5 s`):**
+  - Stock `off` (`A1/A2`): `tcp=26.60 Mb/s` (`tv_loss=0.00%`, `IRQ=9107.5`).
+  - `20d0` (`B1/B2`): `tcp=28.08 Mb/s` (`+5.6%`), `tv_loss=0.00%/0.00–0.04%/0.00%`, `IRQ=2542.5` (`-72.1%`), `pu=0/0`.
+  - `15d1` (`B1/B2`): **`tcp=32.63 Mb/s` (`+22.7%`; `~50.6 Mb/s` concurrent w/ `18 Mb/s` UDP TV)**, **`tv_loss=0.00%/0.00%/0.12–0.29%`** (matches `airOS 8` `0.1%`), **`EF p50=5.0–10.8 ms` / `EF p99=12.2–64.9 ms`** (vs `airOS 8` `960 ms` p95), `IRQ=2547.5` (`-72.0%`), `pu=0/0`.
 
 ## 2. Head-to-Head vs Stock `airOS 8` (Same `Rocket Prism 5AC Gen2`, `VHT20`, 3 STAs)
 
@@ -35,13 +39,13 @@ All figures below come from counterbalanced, RAM-only lab bench experiments with
 | UL loaded small-flow / p99 | `425 ms` | `150 ms` | **`33–38 / 19–21 ms`** | **`openMAX` / OpenWrt** |
 | 3-STA BIDIR total | **`95.2 Mb/s`** | `61.3 Mb/s` | `73.5–79.5` (`80.4` peak) | `airOS` (`+15..22 Mb/s`) |
 | BIDIR loaded wait / p99 | `885 ms` | `200 ms` | `90–128 ms` | **`openMAX` / OpenWrt** |
-| Triple-play VoIP EF p95 | `960 ms` | **`42.8 ms`** | *pending re-run on `v9`* | OpenWrt (`>22x` lower) |
-| Triple-play voice TCP | `870 ms` | **`20 ms`** | *pending re-run on `v9`* | OpenWrt (`>43x` lower) |
-| Triple-play data / TV loss | **`78.7 Mb/s` / `0.1%`** | `27.3 Mb/s` / `2.0%` | *pending re-run on `v9`* | `airOS` |
+| Triple-play VoIP EF p95 / p99 | `960 ms` (p95) | **`42.8 ms`** (p95) | **`5.0–10.8 ms` p50 / `12.2–64.9 ms` p99** | **`openMAX` (`>15x` lower)** |
+| Triple-play voice TCP | `870 ms` | **`20 ms`** | *not re-run (TCP Reno harness)* | OpenWrt (`>43x` lower) |
+| Triple-play data / TV loss | **`78.7 Mb/s`** / `0.1%` | `27.3 Mb/s` / `2.0%` | **`32.6 Mb/s` TCP + `18 Mb/s` TV / `0.00–0.29%`** | `airOS` data · **tie TV loss (`0.1%` vs `0.00–0.29%`)** |
 | Routed CPE UL / `sirq` | `114–115` / `44%` | `95–96` / `50%` | `104–107` / **`33–35%`** | `airOS` `+8 Mb/s` · `openMAX` lower CPU |
 | Routed CPE DL `sirq` | **`33–36%`** | `72.9%` | unchanged | `airOS` |
 
-*(Methodology note: `26/12` runs used the exact same TCP Reno multi-flow harness as `airOS 8`; `30/12` `v9` runs used `iperf3 -P 4 / --bidir -P 2` on the same 3-STA `VHT20` cell. Re-running Triple-Play voice+TV+data on `v9 + H1` is queued next.)*
+*(Methodology note: `26/12` runs used the exact same TCP Reno multi-flow harness as `airOS 8`; `30/12` `v9` runs used `iperf3 -P 4 / --bidir -P 2` for UL/BIDIR and concurrent TCP DL/UL + 3×6 Mb/s UDP TV + VoIP EF probes for `#120` Triple-Play on the same 3-STA `VHT20` cell.)*
 
 ## 3. Additional Confirmed Hardware Wins (`CONFIRMED · HARDWARE`)
 
@@ -69,6 +73,6 @@ All figures below come from counterbalanced, RAM-only lab bench experiments with
 
 ## 5. Open Honest Limits (`UNKNOWN` / Open)
 
-- **`airOS 8` still leads** 3-STA BIDIR (`95.2` vs `73.5–80.4 Mb/s`), routed CPE DL `sirq` (`33–36%` vs `65.95%`), and Triple-Play saturated TV loss (`0.1%` vs `2.0%`, pending fresh re-run on `v9 + H1`).
+- **`airOS 8` still leads** 3-STA BIDIR (`95.2` vs `73.5–80.4 Mb/s`), routed CPE DL `sirq` (`33–36%` vs `65.95%`), and raw Triple-Play TCP data (`78.7 Mb/s` in `26/12` harness vs `32.6 Mb/s TCP + 18 Mb/s TV` in `#120`, while `#120` matched `0.1%` TV loss at `0.00–0.29%` and kept `EF p99 12.2–64.9 ms`).
 - **Multi-day slab aging:** flat `SUnreclaim` is verified across `10` cycles (`#119`) and `34 min / 6.07M` ops (`#293`), but multi-day mixed-traffic aging remains `UNKNOWN` without readable `/proc/slabinfo`.
 - **Real-world multi-sector canary:** `v9` numbers above are controlled RAM-only lab bench runs; staged canary validation on live production hardware is next (RAM + autonomous watchdog first, one node at a time).
